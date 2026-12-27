@@ -1,0 +1,48 @@
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+SCRIPT = Path(__file__).resolve().with_name("deploypilot.py")
+
+
+class GeneratorTest(unittest.TestCase):
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
+
+    def test_dry_run_produces_yaml_without_modifying_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = root / "config.yml"
+            config.write_text("name: demo\ndomain: example.com\nproject_dir: /srv/demo\n")
+            before = {p.name: p.read_bytes() for p in root.iterdir()}
+            result = self.run_cli(config, "--dry-run")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(yaml.safe_load(result.stdout), {"version": 1, "application": {"name": "demo", "domain": "example.com", "project_dir": "/srv/demo"}})
+            self.assertEqual(before, {p.name: p.read_bytes() for p in root.iterdir()})
+
+    def test_output_is_exclusive_and_invalid_input_does_not_create_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config, output = root / "config.yml", root / "out.yml"
+            config.write_text("name: demo\ndomain: example.com\nproject_dir: /srv/demo\n")
+            self.assertEqual(self.run_cli(config, "--output", output).returncode, 0)
+            original = output.read_bytes()
+            self.assertNotEqual(self.run_cli(config, "--output", output).returncode, 0)
+            self.assertEqual(output.read_bytes(), original)
+            config.write_text("name: demo\ndomain: example.com\nproject_dir: /srv/../etc\n")
+            output.unlink()
+            self.assertNotEqual(self.run_cli(config, "--output", output).returncode, 0)
+            self.assertFalse(output.exists())
+
+    def test_invalid_yaml_and_unknown_fields_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "config.yml"
+            for content in ("[invalid", "name: demo\ndomain: example.com\nproject_dir: /srv/demo\nextra: true\n"):
+                config.write_text(content)
+                result = self.run_cli(config, "--dry-run")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
