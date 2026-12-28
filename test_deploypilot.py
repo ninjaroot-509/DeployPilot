@@ -103,6 +103,16 @@ class GeneratorTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
 
+    def test_duplicate_key_reports_location_without_echoing_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "config.yml"
+            config.write_text("app:\n  SYNTHETIC_MARKER: a\n  SYNTHETIC_MARKER: b\n")
+            result = self.run_cli(config, "--check")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("duplicate configuration key at line 3, column 3", result.stderr)
+            self.assertNotIn("SYNTHETIC_MARKER", result.stderr)
+            self.assertEqual(result.stdout, "")
+
     def test_duplicate_keys_do_not_create_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             config, output = Path(tmp) / "config.yml", Path(tmp) / "out.yml"
