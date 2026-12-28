@@ -61,3 +61,13 @@ uv run --locked python deploypilot.py config.yml --format nginx --dry-run
 ```
 
 Cette configuration ne met pas en place HTTPS et n'est pas installée automatiquement. Vérifiez et adaptez-la avant utilisation. Les tests fonctionnels s'exécutent avec `uv run --locked python -m unittest discover -v`.
+
+## Simulation de santé HTTP
+
+Évaluez une réponse simulée sans effectuer de requête réseau :
+
+```sh
+uv run --locked python healthcheck.py --simulate-status 503 --expect-status 200
+```
+
+Le code de sortie est 0 si les codes correspondent, 1 sinon, et 2 si les arguments sont invalides. Le code attendu est 200 par défaut. Cette simulation ne vérifie pas la disponibilité réelle d'un service.
