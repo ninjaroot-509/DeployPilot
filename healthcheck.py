@@ -60,14 +60,16 @@ def main(argv=None):
     source.add_argument("--loopback-port", type=port_number, help="HTTP port on 127.0.0.1")
     parser.add_argument("--expect-status", type=status_code, default=200,
                         help="expected status (default: 200)")
-    parser.add_argument("--path", type=request_path, default="/", help="loopback request path")
-    parser.add_argument("--timeout", type=timeout_seconds, default=2.0, help="loopback timeout in seconds (maximum 30)")
+    parser.add_argument("--path", type=request_path, help="loopback request path")
+    parser.add_argument("--timeout", type=timeout_seconds, help="loopback timeout in seconds (maximum 30)")
     args = parser.parse_args(argv)
     if args.loopback_port is None:
+        if args.path is not None or args.timeout is not None:
+            parser.error("--path, --timeout require --loopback-port")
         status = args.simulate_status
         label = "Simulated"
     else:
-        status = loopback_status(args.loopback_port, args.path, args.timeout)
+        status = loopback_status(args.loopback_port, args.path or "/", args.timeout or 2.0)
         if status is None:
             print("Loopback health: unavailable")
             return 1
