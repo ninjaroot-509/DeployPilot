@@ -19,18 +19,20 @@ def main(argv=None):
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--simulated-health", choices=("healthy", "unhealthy"))
     source.add_argument("--loopback-port", type=port_number)
-    parser.add_argument("--path", type=request_path, default="/")
-    parser.add_argument("--timeout", type=timeout_seconds, default=2.0)
-    parser.add_argument("--expect-status", type=status_code, default=200)
+    parser.add_argument("--path", type=request_path)
+    parser.add_argument("--timeout", type=timeout_seconds)
+    parser.add_argument("--expect-status", type=status_code)
     args = parser.parse_args(argv)
     if args.previous == args.candidate:
         parser.error("previous and candidate releases must differ")
     if args.loopback_port is None:
+        if args.path is not None or args.timeout is not None or args.expect_status is not None:
+            parser.error("--path, --timeout, --expect-status require --loopback-port")
         health = args.simulated_health
         source_name = "simulated"
     else:
-        status = loopback_status(args.loopback_port, args.path, args.timeout)
-        health = "healthy" if status == args.expect_status else "unhealthy"
+        status = loopback_status(args.loopback_port, args.path or "/", args.timeout or 2.0)
+        health = "healthy" if status == (args.expect_status or 200) else "unhealthy"
         source_name = "loopback"
     failed = health == "unhealthy"
     plan = {

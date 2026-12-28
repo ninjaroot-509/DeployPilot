@@ -14,6 +14,16 @@ class SimulatedHealthTest(unittest.TestCase):
     def run_cli(self, *args, cwd):
         return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=cwd, capture_output=True, text=True)
 
+    def test_simulation_rejects_loopback_options_even_at_default_values(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for option, value in [('--path', '/'), ('--timeout', '2')]:
+                with self.subTest(option=option):
+                    result = self.run_cli("--simulate-status", "200",
+                                          option, value, cwd=tmp)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("--loopback-port", result.stderr)
+                    self.assertEqual(result.stdout, "")
+
     def test_match_and_mismatch_are_read_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
