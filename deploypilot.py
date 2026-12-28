@@ -70,15 +70,15 @@ def nginx_config(application):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config", type=Path)
-    parser.add_argument("--dry-run", action="store_true", help="print the manifest without writing files")
-    parser.add_argument("--output", type=Path, help="create the manifest at this path")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--dry-run", action="store_true", help="print the result without writing files")
+    mode.add_argument("--output", type=Path, help="create the manifest at this path")
+    mode.add_argument("--check", action="store_true", help="validate inputs without producing a configuration")
     parser.add_argument("--format", choices=("manifest", "systemd", "nginx"), default="manifest")
     parser.add_argument("--user", help="non-root service account for systemd preview")
     parser.add_argument("--wsgi-module", help="dotted Django WSGI module for systemd preview")
     args = parser.parse_args(argv)
-    if args.dry_run == (args.output is not None):
-        parser.error("choose exactly one of --dry-run or --output")
-    if args.format in {"systemd", "nginx"} and not args.dry_run:
+    if args.format in {"systemd", "nginx"} and args.output is not None:
         parser.error("template generation currently requires --dry-run")
     if args.format != "systemd" and (args.user or args.wsgi_module):
         parser.error("--user and --wsgi-module require --format systemd")
@@ -92,7 +92,9 @@ def main(argv=None):
             result = nginx_config(manifest["application"])
         else:
             result = yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True)
-        if args.dry_run:
+        if args.check:
+            print("Configuration valid")
+        elif args.dry_run:
             sys.stdout.write(result)
         else:
             with args.output.open("x", encoding="utf-8") as destination:
