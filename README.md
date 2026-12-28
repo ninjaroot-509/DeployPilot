@@ -71,3 +71,11 @@ uv run --locked python healthcheck.py --simulate-status 503 --expect-status 200
 ```
 
 Le code de sortie est 0 si les codes correspondent, 1 sinon, et 2 si les arguments sont invalides. Le code attendu est 200 par défaut. Cette simulation ne vérifie pas la disponibilité réelle d'un service.
+
+Pour vérifier un service HTTP local uniquement, utilisez par exemple :
+
+```sh
+uv run --locked python healthcheck.py --loopback-port 8000 --path /health --timeout 2
+```
+
+La connexion cible exclusivement `127.0.0.1`, sans proxy ni suivi de redirection. Une réponse inattendue, une expiration ou une erreur de connexion renvoie 1 ; ce contrôle ne teste pas un hôte distant.
