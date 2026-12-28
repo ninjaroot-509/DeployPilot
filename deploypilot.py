@@ -57,28 +57,41 @@ def systemd_unit(application, user, wsgi):
             "Restart=on-failure\n\n[Install]\nWantedBy=multi-user.target\n")
 
 
+def nginx_config(application):
+    return ("server {\n    listen 80;\n"
+            f"    server_name {application['domain']};\n\n"
+            "    location / {\n        proxy_pass http://127.0.0.1:8000;\n"
+            "        proxy_set_header Host $host;\n"
+            "        proxy_set_header X-Real-IP $remote_addr;\n"
+            "        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n"
+            "        proxy_set_header X-Forwarded-Proto $scheme;\n    }\n}\n")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config", type=Path)
     parser.add_argument("--dry-run", action="store_true", help="print the manifest without writing files")
     parser.add_argument("--output", type=Path, help="create the manifest at this path")
-    parser.add_argument("--format", choices=("manifest", "systemd"), default="manifest")
+    parser.add_argument("--format", choices=("manifest", "systemd", "nginx"), default="manifest")
     parser.add_argument("--user", help="non-root service account for systemd preview")
     parser.add_argument("--wsgi-module", help="dotted Django WSGI module for systemd preview")
     args = parser.parse_args(argv)
     if args.dry_run == (args.output is not None):
         parser.error("choose exactly one of --dry-run or --output")
-    if args.format == "systemd" and not args.dry_run:
-        parser.error("systemd generation currently requires --dry-run")
-    if args.format == "manifest" and (args.user or args.wsgi_module):
+    if args.format in {"systemd", "nginx"} and not args.dry_run:
+        parser.error("template generation currently requires --dry-run")
+    if args.format != "systemd" and (args.user or args.wsgi_module):
         parser.error("--user and --wsgi-module require --format systemd")
     try:
         with args.config.open(encoding="utf-8") as source:
             config = yaml.load(source, Loader=UniqueKeyLoader)
         manifest = generate(config)
-        result = (systemd_unit(manifest["application"], args.user, args.wsgi_module)
-                  if args.format == "systemd" else
-                  yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True))
+        if args.format == "systemd":
+            result = systemd_unit(manifest["application"], args.user, args.wsgi_module)
+        elif args.format == "nginx":
+            result = nginx_config(manifest["application"])
+        else:
+            result = yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True)
         if args.dry_run:
             sys.stdout.write(result)
         else:

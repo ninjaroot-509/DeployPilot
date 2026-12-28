@@ -50,4 +50,12 @@ Prévisualisez une unité systemd Gunicorn avec un compte non root et le module 
 uv run --locked python deploypilot.py config.yml --format systemd --dry-run --user deploy --wsgi-module demo.wsgi
 ```
 
-La prévisualisation suppose Gunicorn dans `.venv/bin/gunicorn` et écoute sur `127.0.0.1:8000`. Elle ne crée ni n'installe de service ; vérifiez et adaptez l'unité avant utilisation. Le template Nginx reste à implémenter. Les tests fonctionnels s'exécutent avec `uv run --locked python -m unittest discover -v`.
+La prévisualisation suppose Gunicorn dans `.venv/bin/gunicorn` et écoute sur `127.0.0.1:8000`. Elle ne crée ni n'installe de service ; vérifiez et adaptez l'unité avant utilisation.
+
+Prévisualisez une configuration Nginx HTTP qui transmet les requêtes à ce même port :
+
+```sh
+uv run --locked python deploypilot.py config.yml --format nginx --dry-run
+```
+
+Cette configuration ne met pas en place HTTPS et n'est pas installée automatiquement. Vérifiez et adaptez-la avant utilisation. Les tests fonctionnels s'exécutent avec `uv run --locked python -m unittest discover -v`.
