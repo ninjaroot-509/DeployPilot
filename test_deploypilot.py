@@ -13,6 +13,25 @@ class GeneratorTest(unittest.TestCase):
     def run_cli(self, *args):
         return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
 
+    def test_nginx_preview_is_read_only_and_rejects_invalid_host(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = root / "config.yml"
+            config.write_text("name: demo\ndomain: example.com\nproject_dir: /srv/demo\n")
+            before = {p.name: p.read_bytes() for p in root.iterdir()}
+            result = self.run_cli(config, "--format", "nginx", "--dry-run")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("server_name example.com;", result.stdout)
+            self.assertIn("proxy_pass http://127.0.0.1:8000;", result.stdout)
+            self.assertIn("proxy_set_header Host $host;", result.stdout)
+            self.assertEqual(before, {p.name: p.read_bytes() for p in root.iterdir()})
+            config.write_text("name: demo\ndomain: 'example.com;bad'\nproject_dir: /srv/demo\n")
+            result = self.run_cli(config, "--format", "nginx", "--dry-run")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, "")
+            self.assertNotEqual(self.run_cli(config, "--format", "nginx", "--output", root / "site").returncode, 0)
+            self.assertFalse((root / "site").exists())
+
     def test_systemd_preview_and_validation(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
