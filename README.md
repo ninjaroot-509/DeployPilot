@@ -79,3 +79,11 @@ uv run --locked python healthcheck.py --loopback-port 8000 --path /health --time
 ```
 
 La connexion cible exclusivement `127.0.0.1`, sans proxy ni suivi de redirection. Une réponse inattendue, une expiration ou une erreur de connexion renvoie 1 ; ce contrôle ne teste pas un hôte distant.
+
+## Plan de rollback simulé
+
+```sh
+uv run --locked python rollback_plan.py --previous release-1 --candidate release-2 --simulated-health unhealthy
+```
+
+Le résultat JSON décrit la cible précédente, la candidate et la décision simulée : conserver la candidate si elle est saine ou prévoir le retour à la précédente sinon. Aucune vérification de santé réelle, lecture de lien, modification de fichier ou exécution de rollback n'est effectuée.
