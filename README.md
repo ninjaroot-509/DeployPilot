@@ -38,6 +38,8 @@ Prévisualisez le manifeste YAML sans écrire de fichier :
 uv run --locked python deploypilot.py config.yml --dry-run
 ```
 
+Pour valider les paramètres sans produire de configuration, utilisez `--check` à la place de `--dry-run`. Pour systemd, précisez également `--format systemd`, `--user` et `--wsgi-module`. Cette vérification est hors ligne et ne vérifie pas l'existence des comptes, fichiers ou services.
+
 Pour créer un fichier qui ne doit pas déjà exister :
 
 ```sh

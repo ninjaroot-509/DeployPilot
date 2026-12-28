@@ -13,6 +13,24 @@ class GeneratorTest(unittest.TestCase):
     def run_cli(self, *args):
         return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
 
+    def test_check_validates_each_format_without_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = root / "config.yml"
+            config.write_text("name: demo\ndomain: example.com\nproject_dir: /srv/demo\n")
+            before = {p.name: p.read_bytes() for p in root.iterdir()}
+            for extra in ((), ("--format", "nginx"), ("--format", "systemd", "--user", "deploy", "--wsgi-module", "demo.wsgi")):
+                result = self.run_cli(config, "--check", *extra)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, "Configuration valid\n")
+            self.assertEqual(before, {p.name: p.read_bytes() for p in root.iterdir()})
+            for extra in (("--format", "systemd"), ("--format", "systemd", "--user", "root", "--wsgi-module", "demo.wsgi"), ("--format", "nginx", "--user", "deploy"), ("--dry-run",)):
+                result = self.run_cli(config, "--check", *extra)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+            config.write_text("name: demo\ndomain: 'bad;host'\nproject_dir: /srv/demo\n")
+            self.assertNotEqual(self.run_cli(config, "--check", "--format", "nginx").returncode, 0)
+
     def test_nginx_preview_is_read_only_and_rejects_invalid_host(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
