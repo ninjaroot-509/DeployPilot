@@ -41,6 +41,17 @@ def request_path(value):
     return value
 
 
+def loopback_status(port, path, timeout):
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    try:
+        connection.request("GET", path)
+        return connection.getresponse().status
+    except (OSError, http.client.HTTPException):
+        return None
+    finally:
+        connection.close()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -56,15 +67,10 @@ def main(argv=None):
         status = args.simulate_status
         label = "Simulated"
     else:
-        connection = http.client.HTTPConnection("127.0.0.1", args.loopback_port, timeout=args.timeout)
-        try:
-            connection.request("GET", args.path)
-            status = connection.getresponse().status
-        except (OSError, http.client.HTTPException) as exc:
-            print(f"Loopback health: unavailable ({exc.__class__.__name__})")
+        status = loopback_status(args.loopback_port, args.path, args.timeout)
+        if status is None:
+            print("Loopback health: unavailable")
             return 1
-        finally:
-            connection.close()
         label = "Loopback"
     healthy = status == args.expect_status
     print(f"{label} health: {'healthy' if healthy else 'unhealthy'} "
