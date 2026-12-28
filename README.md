@@ -44,4 +44,10 @@ Pour créer un fichier qui ne doit pas déjà exister :
 uv run --locked python deploypilot.py config.yml --output manifest.yml
 ```
 
-Cette première étape ne génère pas encore les templates Nginx ou systemd et ne déploie rien. Les tests fonctionnels s'exécutent avec `uv run --locked python -m unittest discover -v`.
+Prévisualisez une unité systemd Gunicorn avec un compte non root et le module WSGI du projet :
+
+```sh
+uv run --locked python deploypilot.py config.yml --format systemd --dry-run --user deploy --wsgi-module demo.wsgi
+```
+
+La prévisualisation suppose Gunicorn dans `.venv/bin/gunicorn` et écoute sur `127.0.0.1:8000`. Elle ne crée ni n'installe de service ; vérifiez et adaptez l'unité avant utilisation. Le template Nginx reste à implémenter. Les tests fonctionnels s'exécutent avec `uv run --locked python -m unittest discover -v`.

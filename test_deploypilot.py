@@ -13,6 +13,25 @@ class GeneratorTest(unittest.TestCase):
     def run_cli(self, *args):
         return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
 
+    def test_systemd_preview_and_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = root / "config.yml"
+            config.write_text("name: demo\ndomain: example.com\nproject_dir: /srv/demo\n")
+            before = {p.name: p.read_bytes() for p in root.iterdir()}
+            args = (config, "--format", "systemd", "--dry-run", "--user", "deploy", "--wsgi-module", "demo.wsgi")
+            result = self.run_cli(*args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("User=deploy\nWorkingDirectory=/srv/demo\n", result.stdout)
+            self.assertIn("ExecStart=/srv/demo/.venv/bin/gunicorn --bind 127.0.0.1:8000 demo.wsgi:application\n", result.stdout)
+            self.assertEqual(before, {p.name: p.read_bytes() for p in root.iterdir()})
+            for user, module in (("root", "demo.wsgi"), ("deploy\nUser=root", "demo.wsgi"), ("deploy", "demo;bad")):
+                result = self.run_cli(config, "--format", "systemd", "--dry-run", "--user", user, "--wsgi-module", module)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+            self.assertNotEqual(self.run_cli(config, "--format", "systemd", "--output", root / "unit").returncode, 0)
+            self.assertFalse((root / "unit").exists())
+
     def test_dry_run_produces_yaml_without_modifying_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

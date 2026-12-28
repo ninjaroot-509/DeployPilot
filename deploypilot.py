@@ -45,18 +45,40 @@ def generate(config):
     return {"version": 1, "application": {"name": name, "domain": domain, "project_dir": directory}}
 
 
+def systemd_unit(application, user, wsgi):
+    if not user or not re.fullmatch(r"[a-z_][a-z0-9_-]{0,30}", user) or user == "root":
+        raise ConfigError("systemd user must be a non-root lowercase account name")
+    if not wsgi or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*", wsgi):
+        raise ConfigError("WSGI module must be a dotted Python module name")
+    name, directory = application["name"], application["project_dir"]
+    return (f"[Unit]\nDescription=Gunicorn for {name}\nAfter=network.target\n\n"
+            f"[Service]\nUser={user}\nWorkingDirectory={directory}\n"
+            f"ExecStart={directory}/.venv/bin/gunicorn --bind 127.0.0.1:8000 {wsgi}:application\n"
+            "Restart=on-failure\n\n[Install]\nWantedBy=multi-user.target\n")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config", type=Path)
     parser.add_argument("--dry-run", action="store_true", help="print the manifest without writing files")
     parser.add_argument("--output", type=Path, help="create the manifest at this path")
+    parser.add_argument("--format", choices=("manifest", "systemd"), default="manifest")
+    parser.add_argument("--user", help="non-root service account for systemd preview")
+    parser.add_argument("--wsgi-module", help="dotted Django WSGI module for systemd preview")
     args = parser.parse_args(argv)
     if args.dry_run == (args.output is not None):
         parser.error("choose exactly one of --dry-run or --output")
+    if args.format == "systemd" and not args.dry_run:
+        parser.error("systemd generation currently requires --dry-run")
+    if args.format == "manifest" and (args.user or args.wsgi_module):
+        parser.error("--user and --wsgi-module require --format systemd")
     try:
         with args.config.open(encoding="utf-8") as source:
             config = yaml.load(source, Loader=UniqueKeyLoader)
-        result = yaml.safe_dump(generate(config), sort_keys=False, allow_unicode=True)
+        manifest = generate(config)
+        result = (systemd_unit(manifest["application"], args.user, args.wsgi_module)
+                  if args.format == "systemd" else
+                  yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True))
         if args.dry_run:
             sys.stdout.write(result)
         else:
