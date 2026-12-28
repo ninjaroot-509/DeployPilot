@@ -46,3 +46,14 @@ class GeneratorTest(unittest.TestCase):
                 result = self.run_cli(config, "--dry-run")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
+
+    def test_duplicate_keys_do_not_create_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config, output = Path(tmp) / "config.yml", Path(tmp) / "out.yml"
+            config.write_text("name: demo\nname: other\ndomain: example.com\nproject_dir: /srv/demo\n")
+            for args in (("--dry-run",), ("--output", output)):
+                result = self.run_cli(config, *args)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("duplicate configuration key", result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertFalse(output.exists())

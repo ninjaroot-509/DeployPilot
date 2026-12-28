@@ -11,6 +11,22 @@ class ConfigError(ValueError):
     pass
 
 
+class UniqueKeyLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        self.flatten_mapping(node)
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            try:
+                duplicate = key in seen
+                seen.add(key)
+            except TypeError as exc:
+                raise ConfigError("configuration keys must be hashable") from exc
+            if duplicate:
+                raise ConfigError(f"duplicate configuration key: {key!r}")
+        return super().construct_mapping(node, deep=deep)
+
+
 def generate(config):
     if not isinstance(config, dict) or set(config) != {"name", "domain", "project_dir"}:
         raise ConfigError("configuration must contain exactly name, domain and project_dir")
@@ -39,7 +55,7 @@ def main(argv=None):
         parser.error("choose exactly one of --dry-run or --output")
     try:
         with args.config.open(encoding="utf-8") as source:
-            config = yaml.safe_load(source)
+            config = yaml.load(source, Loader=UniqueKeyLoader)
         result = yaml.safe_dump(generate(config), sort_keys=False, allow_unicode=True)
         if args.dry_run:
             sys.stdout.write(result)
