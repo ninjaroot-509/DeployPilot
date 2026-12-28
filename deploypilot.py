@@ -23,7 +23,10 @@ class UniqueKeyLoader(yaml.SafeLoader):
             except TypeError as exc:
                 raise ConfigError("configuration keys must be hashable") from exc
             if duplicate:
-                raise ConfigError(f"duplicate configuration key: {key!r}")
+                mark = key_node.start_mark
+                raise ConfigError(
+                    f"duplicate configuration key at line {mark.line + 1}, column {mark.column + 1}"
+                )
         return super().construct_mapping(node, deep=deep)
 
 
