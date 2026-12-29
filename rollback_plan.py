@@ -3,7 +3,7 @@ import argparse
 import json
 import re
 
-from healthcheck import loopback_status, port_number, request_path, status_code, timeout_seconds
+from healthcheck import loopback_status, port_number, request_path, status_code, status_is_healthy, timeout_seconds
 
 
 def release_name(value):
@@ -19,21 +19,28 @@ def main(argv=None):
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--simulated-health", choices=("healthy", "unhealthy"))
     source.add_argument("--loopback-port", type=port_number)
+    source.add_argument("--simulate-status", type=status_code, help="simulated HTTP status; no request is made")
     parser.add_argument("--path", type=request_path)
     parser.add_argument("--timeout", type=timeout_seconds)
     parser.add_argument("--expect-status", type=status_code)
     args = parser.parse_args(argv)
     if args.previous == args.candidate:
         parser.error("previous and candidate releases must differ")
-    if args.loopback_port is None:
+    if args.simulated_health is not None:
         if args.path is not None or args.timeout is not None or args.expect_status is not None:
             parser.error("--path, --timeout, --expect-status require --loopback-port")
         health = args.simulated_health
         source_name = "simulated"
     else:
-        status = loopback_status(args.loopback_port, args.path or "/", args.timeout or 2.0)
-        health = "healthy" if status == (args.expect_status or 200) else "unhealthy"
-        source_name = "loopback"
+        if args.simulate_status is not None:
+            if args.path is not None or args.timeout is not None:
+                parser.error("--path, --timeout require --loopback-port")
+            status = args.simulate_status
+            source_name = "simulated_status"
+        else:
+            status = loopback_status(args.loopback_port, args.path or "/", args.timeout or 2.0)
+            source_name = "loopback"
+        health = "healthy" if status_is_healthy(status, args.expect_status or 200) else "unhealthy"
     failed = health == "unhealthy"
     plan = {
         "mode": "dry-run",
