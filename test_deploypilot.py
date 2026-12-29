@@ -31,6 +31,24 @@ class GeneratorTest(unittest.TestCase):
             verified = subprocess.run(["systemd-analyze", "verify", str(unit)], capture_output=True, text=True)
             self.assertEqual(verified.returncode, 0, verified.stderr)
 
+    def test_check_validates_each_format_without_writing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = root / "config.yml"
+            config.write_text("name: demo\ndomain: example.com\nproject_dir: /srv/demo\n")
+            before = {p.name: p.read_bytes() for p in root.iterdir()}
+            for extra in ((), ("--format", "nginx"), ("--format", "systemd", "--user", "deploy", "--wsgi-module", "demo.wsgi")):
+                result = self.run_cli(config, "--check", *extra)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, "Configuration valid\n")
+            self.assertEqual(before, {p.name: p.read_bytes() for p in root.iterdir()})
+            for extra in (("--format", "systemd"), ("--format", "systemd", "--user", "root", "--wsgi-module", "demo.wsgi"), ("--format", "nginx", "--user", "deploy"), ("--dry-run",)):
+                result = self.run_cli(config, "--check", *extra)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+            config.write_text("name: demo\ndomain: 'bad;host'\nproject_dir: /srv/demo\n")
+            self.assertNotEqual(self.run_cli(config, "--check", "--format", "nginx").returncode, 0)
+
     def test_nginx_preview_is_read_only_and_rejects_invalid_host(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -102,6 +120,16 @@ class GeneratorTest(unittest.TestCase):
                 result = self.run_cli(config, "--dry-run")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
+
+    def test_duplicate_key_reports_location_without_echoing_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "config.yml"
+            config.write_text("app:\n  SYNTHETIC_MARKER: a\n  SYNTHETIC_MARKER: b\n")
+            result = self.run_cli(config, "--check")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("duplicate configuration key at line 3, column 3", result.stderr)
+            self.assertNotIn("SYNTHETIC_MARKER", result.stderr)
+            self.assertEqual(result.stdout, "")
 
     def test_duplicate_keys_do_not_create_output(self):
         with tempfile.TemporaryDirectory() as tmp:

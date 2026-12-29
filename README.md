@@ -38,6 +38,8 @@ Prévisualisez le manifeste YAML sans écrire de fichier :
 uv run --locked python deploypilot.py config.yml --dry-run
 ```
 
+Pour valider les paramètres sans produire de configuration, utilisez `--check` à la place de `--dry-run`. Pour systemd, précisez également `--format systemd`, `--user` et `--wsgi-module`. Cette vérification est hors ligne et ne vérifie pas l'existence des comptes, fichiers ou services.
+
 Pour créer un fichier qui ne doit pas déjà exister :
 
 ```sh
@@ -59,3 +61,31 @@ uv run --locked python deploypilot.py config.yml --format nginx --dry-run
 ```
 
 Cette configuration ne met pas en place HTTPS et n'est pas installée automatiquement. Vérifiez et adaptez-la avant utilisation. Les tests fonctionnels s'exécutent avec `uv run --locked python -m unittest discover -v`.
+
+## Simulation de santé HTTP
+
+Évaluez une réponse simulée sans effectuer de requête réseau :
+
+```sh
+uv run --locked python healthcheck.py --simulate-status 503 --expect-status 200
+```
+
+Le code de sortie est 0 si les codes correspondent, 1 sinon, et 2 si les arguments sont invalides. Le code attendu est 200 par défaut. Cette simulation ne vérifie pas la disponibilité réelle d'un service.
+
+Pour vérifier un service HTTP local uniquement, utilisez par exemple :
+
+```sh
+uv run --locked python healthcheck.py --loopback-port 8000 --path /health --timeout 2
+```
+
+La connexion cible exclusivement `127.0.0.1`, sans proxy ni suivi de redirection. Une réponse inattendue, une expiration ou une erreur de connexion renvoie 1 ; ce contrôle ne teste pas un hôte distant.
+
+## Plan de rollback simulé
+
+```sh
+uv run --locked python rollback_plan.py --previous release-1 --candidate release-2 --simulated-health unhealthy
+```
+
+Le résultat JSON décrit la cible précédente, la candidate et la décision simulée : conserver la candidate si elle est saine ou prévoir le retour à la précédente sinon. Aucune vérification de santé réelle, lecture de lien, modification de fichier ou exécution de rollback n'est effectuée.
+
+Pour baser le plan sur une vérification HTTP locale, remplacez `--simulated-health unhealthy` par `--loopback-port 8000` ; `--path`, `--timeout` et `--expect-status` sont facultatifs. Une réponse inattendue ou une erreur de connexion prévoit le retour à la version précédente. Seule la santé sur `127.0.0.1` est vérifiée ; le plan reste non exécuté et ne lit ni ne modifie de lien.
