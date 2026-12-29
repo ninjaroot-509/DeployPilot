@@ -1,6 +1,6 @@
 # DeployPilot
 
-Projet sous licence MIT. La génération des templates de déploiement reste à implémenter.
+Projet sous licence MIT. Le générateur local prévisualise un manifeste YAML, une unité systemd Gunicorn et une configuration Nginx HTTP sans les installer.
 
 ## Plan de travail
 
@@ -14,7 +14,7 @@ Critère de validation du MVP — Valider le YAML généré et vérifier que le 
 
 uv run --isolated --no-project --python 3.12 python -m unittest test_setup.py
 
-Ce contrôle vérifie uniquement les prérequis et la documentation. Lors du premier développement, verrouiller les dépendances et ajouter le test fonctionnel décrit ci-dessus.
+Ce contrôle vérifie uniquement les prérequis et la documentation ; exécutez aussi les tests fonctionnels ci-dessous.
 
 ## Manifeste local
 
@@ -60,7 +60,9 @@ Prévisualisez une configuration Nginx HTTP qui transmet les requêtes à ce mê
 uv run --locked python deploypilot.py config.yml --format nginx --dry-run
 ```
 
-Cette configuration ne met pas en place HTTPS et n'est pas installée automatiquement. Vérifiez et adaptez-la avant utilisation. Les tests fonctionnels s'exécutent avec `uv run --locked python -m unittest discover -v`.
+Cette configuration ne met pas en place HTTPS et n'est pas installée automatiquement. Vérifiez et adaptez-la avant utilisation. Les tests fonctionnels s'exécutent avec `PYTHONDONTWRITEBYTECODE=1 uv run --locked python -m unittest discover -v`.
+
+Le dry-run et `--check` valident les paramètres pris en charge, sans vérifier la syntaxe native de Nginx ou systemd ni la présence des services. Sur Linux, vérifiez les fichiers générés avec les outils natifs disponibles, comme `systemd-analyze verify` et `nginx -t`, dans un environnement adapté. Sur macOS, ces outils peuvent être absents : les tests Python seuls ne remplacent pas une validation native Linux.
 
 ## Simulation de santé HTTP
 
