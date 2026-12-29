@@ -1,4 +1,5 @@
 import subprocess
+import shutil
 import sys
 import tempfile
 import unittest
@@ -30,6 +31,23 @@ class GeneratorTest(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
             config.write_text("name: demo\ndomain: 'bad;host'\nproject_dir: /srv/demo\n")
             self.assertNotEqual(self.run_cli(config, "--check", "--format", "nginx").returncode, 0)
+
+    @unittest.skipUnless(shutil.which("systemd-analyze"), "systemd-analyze unavailable")
+    def test_celery_worker_unit_passes_native_verifier(self):
+        with tempfile.TemporaryDirectory(prefix="deploypilot-") as tmp:
+            root = Path(tmp)
+            celery = root / ".venv" / "bin" / "celery"
+            celery.parent.mkdir(parents=True)
+            celery.write_text("#!/bin/sh\nexit 0\n")
+            celery.chmod(0o755)
+            config = root / "config.yml"
+            config.write_text(f"name: demo\ndomain: example.com\nproject_dir: {root}\n")
+            result = self.run_cli(config, "--format", "celery", "--dry-run", "--user", "deploy", "--celery-app", "demo.celery")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            unit = root / "demo-celery.service"
+            unit.write_text(result.stdout)
+            verified = subprocess.run(["systemd-analyze", "verify", str(unit)], capture_output=True, text=True)
+            self.assertEqual(verified.returncode, 0, verified.stderr)
 
     def test_celery_worker_preview_and_validation(self):
         with tempfile.TemporaryDirectory() as tmp:
