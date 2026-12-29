@@ -54,6 +54,14 @@ uv run --locked python deploypilot.py config.yml --format systemd --dry-run --us
 
 La prévisualisation suppose Gunicorn dans `.venv/bin/gunicorn` et écoute sur `127.0.0.1:8000`. Elle ne crée ni n'installe de service ; vérifiez et adaptez l'unité avant utilisation.
 
+Prévisualisez une unité systemd pour un worker Celery :
+
+```sh
+uv run --locked python deploypilot.py config.yml --format celery --dry-run --user deploy --celery-app demo.celery
+```
+
+Elle suppose Celery dans `.venv/bin/celery`. Elle ne démarre aucun worker et ne configure ni broker ni Celery Beat ; vérifiez et adaptez l'unité avant utilisation. `--check` valide les mêmes paramètres sans afficher l'unité.
+
 Prévisualisez une configuration Nginx HTTP qui transmet les requêtes à ce même port :
 
 ```sh

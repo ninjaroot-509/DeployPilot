@@ -27,3 +27,7 @@ jobs:
         run: python -m pip install --require-hashes -r requirements.txt
       - name: Run Python tests
         run: python -B -m unittest discover -v
+      - name: Verify generated Celery unit with systemd
+        run: |
+          command -v systemd-analyze
+          python -B -m unittest -v test_deploypilot.GeneratorTest.test_celery_worker_unit_passes_native_verifier

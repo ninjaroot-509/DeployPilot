@@ -60,6 +60,18 @@ def systemd_unit(application, user, wsgi):
             "Restart=on-failure\n\n[Install]\nWantedBy=multi-user.target\n")
 
 
+def celery_unit(application, user, app):
+    if not user or not re.fullmatch(r"[a-z_][a-z0-9_-]{0,30}", user) or user == "root":
+        raise ConfigError("systemd user must be a non-root lowercase account name")
+    if not app or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*", app):
+        raise ConfigError("Celery app must be a dotted Python module name")
+    name, directory = application["name"], application["project_dir"]
+    return (f"[Unit]\nDescription=Celery worker for {name}\nAfter=network.target\n\n"
+            f"[Service]\nUser={user}\nWorkingDirectory={directory}\n"
+            f"ExecStart={directory}/.venv/bin/celery -A {app} worker --loglevel=INFO\n"
+            "Restart=on-failure\n\n[Install]\nWantedBy=multi-user.target\n")
+
+
 def nginx_config(application):
     return ("server {\n    listen 80;\n"
             f"    server_name {application['domain']};\n\n"
@@ -77,20 +89,27 @@ def main(argv=None):
     mode.add_argument("--dry-run", action="store_true", help="print the result without writing files")
     mode.add_argument("--output", type=Path, help="create the manifest at this path")
     mode.add_argument("--check", action="store_true", help="validate inputs without producing a configuration")
-    parser.add_argument("--format", choices=("manifest", "systemd", "nginx"), default="manifest")
+    parser.add_argument("--format", choices=("manifest", "systemd", "nginx", "celery"), default="manifest")
     parser.add_argument("--user", help="non-root service account for systemd preview")
     parser.add_argument("--wsgi-module", help="dotted Django WSGI module for systemd preview")
+    parser.add_argument("--celery-app", help="dotted Celery application module")
     args = parser.parse_args(argv)
-    if args.format in {"systemd", "nginx"} and args.output is not None:
+    if args.format in {"systemd", "nginx", "celery"} and args.output is not None:
         parser.error("template generation currently requires --dry-run")
-    if args.format != "systemd" and (args.user or args.wsgi_module):
-        parser.error("--user and --wsgi-module require --format systemd")
+    if args.user and args.format not in {"systemd", "celery"}:
+        parser.error("--user requires --format systemd or celery")
+    if args.wsgi_module and args.format != "systemd":
+        parser.error("--wsgi-module requires --format systemd")
+    if args.celery_app and args.format != "celery":
+        parser.error("--celery-app requires --format celery")
     try:
         with args.config.open(encoding="utf-8") as source:
             config = yaml.load(source, Loader=UniqueKeyLoader)
         manifest = generate(config)
         if args.format == "systemd":
             result = systemd_unit(manifest["application"], args.user, args.wsgi_module)
+        elif args.format == "celery":
+            result = celery_unit(manifest["application"], args.user, args.celery_app)
         elif args.format == "nginx":
             result = nginx_config(manifest["application"])
         else:
