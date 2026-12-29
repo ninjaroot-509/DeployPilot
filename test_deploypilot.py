@@ -1,4 +1,5 @@
 import subprocess
+import shutil
 import sys
 import tempfile
 import unittest
@@ -12,6 +13,23 @@ SCRIPT = Path(__file__).resolve().with_name("deploypilot.py")
 class GeneratorTest(unittest.TestCase):
     def run_cli(self, *args):
         return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
+
+    @unittest.skipUnless(shutil.which("systemd-analyze"), "systemd-analyze unavailable")
+    def test_systemd_preview_passes_native_verifier(self):
+        with tempfile.TemporaryDirectory(prefix="deploypilot-") as tmp:
+            root = Path(tmp)
+            gunicorn = root / ".venv" / "bin" / "gunicorn"
+            gunicorn.parent.mkdir(parents=True)
+            gunicorn.write_text("#!/bin/sh\nexit 0\n")
+            gunicorn.chmod(0o755)
+            config = root / "config.yml"
+            config.write_text(f"name: demo\ndomain: example.com\nproject_dir: {root}\n")
+            result = self.run_cli(config, "--format", "systemd", "--dry-run", "--user", "deploy", "--wsgi-module", "demo.wsgi")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            unit = root / "demo.service"
+            unit.write_text(result.stdout)
+            verified = subprocess.run(["systemd-analyze", "verify", str(unit)], capture_output=True, text=True)
+            self.assertEqual(verified.returncode, 0, verified.stderr)
 
     def test_check_validates_each_format_without_writing(self):
         with tempfile.TemporaryDirectory() as tmp:
