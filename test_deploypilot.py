@@ -31,6 +31,26 @@ class GeneratorTest(unittest.TestCase):
             config.write_text("name: demo\ndomain: 'bad;host'\nproject_dir: /srv/demo\n")
             self.assertNotEqual(self.run_cli(config, "--check", "--format", "nginx").returncode, 0)
 
+    def test_celery_worker_preview_and_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = root / "config.yml"
+            config.write_text("name: demo\ndomain: example.com\nproject_dir: /srv/demo\n")
+            before = {p.name: p.read_bytes() for p in root.iterdir()}
+            args = (config, "--format", "celery", "--user", "deploy", "--celery-app", "demo.celery")
+            result = self.run_cli(*args, "--dry-run")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("User=deploy\nWorkingDirectory=/srv/demo\n", result.stdout)
+            self.assertIn("ExecStart=/srv/demo/.venv/bin/celery -A demo.celery worker --loglevel=INFO\n", result.stdout)
+            self.assertEqual(self.run_cli(*args, "--check").stdout, "Configuration valid\n")
+            self.assertEqual(before, {p.name: p.read_bytes() for p in root.iterdir()})
+            for extra in (("--user", "root", "--celery-app", "demo"), ("--user", "deploy", "--celery-app", "demo;bad"), ("--user", "deploy"), ("--celery-app", "demo")):
+                result = self.run_cli(config, "--format", "celery", "--dry-run", *extra)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+            self.assertNotEqual(self.run_cli(*args, "--output", root / "unit").returncode, 0)
+            self.assertFalse((root / "unit").exists())
+
     def test_nginx_preview_is_read_only_and_rejects_invalid_host(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
