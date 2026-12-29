@@ -90,4 +90,6 @@ uv run --locked python rollback_plan.py --previous release-1 --candidate release
 
 Le résultat JSON décrit la cible précédente, la candidate et la décision simulée : conserver la candidate si elle est saine ou prévoir le retour à la précédente sinon. Aucune vérification de santé réelle, lecture de lien, modification de fichier ou exécution de rollback n'est effectuée.
 
+Pour évaluer directement un statut HTTP simulé sans réseau, remplacez `--simulated-health unhealthy` par `--simulate-status 503` ; `--expect-status` vaut 200 par défaut. Le plan reste une prévisualisation et ne modifie aucun fichier.
+
 Pour baser le plan sur une vérification HTTP locale, remplacez `--simulated-health unhealthy` par `--loopback-port 8000` ; `--path`, `--timeout` et `--expect-status` sont facultatifs. Une réponse inattendue ou une erreur de connexion prévoit le retour à la version précédente. Seule la santé sur `127.0.0.1` est vérifiée ; le plan reste non exécuté et ne lit ni ne modifie de lien.

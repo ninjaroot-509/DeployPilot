@@ -52,6 +52,10 @@ def loopback_status(port, path, timeout):
         connection.close()
 
 
+def status_is_healthy(status, expected):
+    return status == expected
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -74,7 +78,7 @@ def main(argv=None):
             print("Loopback health: unavailable")
             return 1
         label = "Loopback"
-    healthy = status == args.expect_status
+    healthy = status_is_healthy(status, args.expect_status)
     print(f"{label} health: {'healthy' if healthy else 'unhealthy'} "
           f"(status {status}, expected {args.expect_status})")
     return 0 if healthy else 1
